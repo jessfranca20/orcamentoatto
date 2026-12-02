@@ -101,7 +101,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--latao);outline-o
 
 /* ---------- PDF (impressão) ---------- */
 #print-area{display:none}
-@page{size:A4;margin:14mm 14mm 14mm 14mm}
+@page{size:A4;margin:0}
+.print-wrap{width:100%;border-collapse:collapse}
+.print-wrap>thead>tr>td,.print-wrap>tfoot>tr>td,.print-wrap>tbody>tr>td{padding:0 14mm}
+.print-wrap .esp{height:14mm}
 @media print{
   html,body{background:#fff}
   #app,.toast{display:none!important}
@@ -294,10 +297,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--latao);outline-o
             <label>Telefone / WhatsApp<input type="tel" id="s-telefone"></label>
             <label>E-mail<input type="email" id="s-email"></label>
           </div>
-          <div class="row c2">
-            <label>Instagram<input type="text" id="s-instagram" placeholder="@seuperfil"></label>
-            <label>CNPJ<input type="text" id="s-cnpj"></label>
-          </div>
+          <label>Instagram<input type="text" id="s-instagram" placeholder="@atto.marcenaria"></label>
           <label>Cidade<input type="text" id="s-cidade"></label>
         </div>
       </div>
@@ -383,7 +383,7 @@ try{ localStorage.setItem('atto.teste','1'); localStorage.removeItem('atto.teste
 catch(e){ storageOk = false; }
 
 var DEFAULTS = {
-  responsavel:'', telefone:'', email:'', instagram:'', cnpj:'', cidade:'São Paulo',
+  responsavel:'', telefone:'', email:'', instagram:'@atto.marcenaria', cidade:'São Paulo',
   proximoNumero:1001,
   obs:'Dobradiças com sistema de amortecimento\nCorrediças telescópicas com amortecimento\nFundo em MDF 6 mm\nPuxadores: a definir',
   pix:10, parcelas:10,
@@ -392,6 +392,8 @@ var DEFAULTS = {
   termos:'Qualquer alteração no projeto está sujeita a alteração de valor.\nEm caso de antecipação da entrega, entraremos em contato.'
 };
 var settings = Object.assign({}, DEFAULTS, load(KEY_S, {}));
+if(!String(settings.instagram||'').trim()) settings.instagram = DEFAULTS.instagram;
+delete settings.cnpj;
 var quotes = load(KEY_Q, []);
 var KEY_SY = 'atto.sync.v1', KEY_DEL = 'atto.pendentes.exclusao.v1';
 var syncCfg = load(KEY_SY, {url:'', key:''});
@@ -574,7 +576,7 @@ var MONO_PDF = '<svg viewBox="0 0 184 120" aria-hidden="true"><g fill="none" str
 
 function buildDoc(q){
   var s = settings, total = totalOf(q), vista = vistaOf(q);
-  var contato = [s.responsavel, s.telefone, s.email, s.instagram, s.cnpj ? 'CNPJ '+s.cnpj : ''].filter(Boolean).map(esc).join('<br>');
+  var contato = [s.responsavel, s.telefone, s.email, s.instagram].filter(Boolean).map(esc).join('<br>');
   var rows = '', prevAmb = null;
   q.itens.forEach(function(it){
     var amb = (it.ambiente||'').trim();
@@ -614,7 +616,8 @@ function buildDoc(q){
   '</div>';
 }
 function printQuote(q){
-  $('print-area').innerHTML = buildDoc(q);
+  $('print-area').innerHTML = '<table class="print-wrap"><thead><tr><td><div class="esp"></div></td></tr></thead>'+
+    '<tfoot><tr><td><div class="esp"></div></td></tr></tfoot><tbody><tr><td>'+buildDoc(q)+'</td></tr></tbody></table>';
   var titulo = document.title;
   document.title = 'Orcamento-'+q.numero+'-'+(q.cliente||'').replace(/[^\wÀ-ú ]/g,'').trim().replace(/\s+/g,'-');
   var restore = function(){ document.title = titulo; window.removeEventListener('afterprint', restore); };
@@ -696,10 +699,11 @@ $('filtros').addEventListener('click', function(e){
 });
 
 /* ================= Ajustes ================= */
-var SFIELDS = {responsavel:'s-responsavel', telefone:'s-telefone', email:'s-email', instagram:'s-instagram', cnpj:'s-cnpj', cidade:'s-cidade', proximoNumero:'s-proximo', obs:'s-obs', pix:'s-pix', parcelas:'s-parcelas', producao:'s-producao', termos:'s-termos'};
+var SFIELDS = {responsavel:'s-responsavel', telefone:'s-telefone', email:'s-email', instagram:'s-instagram', cidade:'s-cidade', proximoNumero:'s-proximo', obs:'s-obs', pix:'s-pix', parcelas:'s-parcelas', producao:'s-producao', termos:'s-termos'};
 function fillSettings(){ Object.keys(SFIELDS).forEach(function(k){ $(SFIELDS[k]).value = settings[k] == null ? '' : settings[k]; }); }
 $('btn-salvar-ajustes').addEventListener('click', function(){
   Object.keys(SFIELDS).forEach(function(k){ settings[k] = $(SFIELDS[k]).value; });
+  if(!settings.instagram.trim()){ settings.instagram = DEFAULTS.instagram; $('s-instagram').value = settings.instagram; }
   ['proximoNumero','pix','parcelas'].forEach(function(k){ settings[k] = Number(settings[k])||0; });
   var maxN = quotes.reduce(function(m,x){ return Math.max(m, Number(x.numero)||0); }, 0);
   if(settings.proximoNumero <= maxN){ settings.proximoNumero = maxN+1; $('s-proximo').value = settings.proximoNumero; toast('Próximo número ajustado para '+settings.proximoNumero+' (já existe orçamento com número maior).'); }
@@ -817,6 +821,8 @@ function syncAll(){
     if(d.ajustes){
       var ultimo = quotes.reduce(function(m,x){ return Math.max(m, Number(x.numero)||0); }, 0);
       settings = Object.assign({}, DEFAULTS, d.ajustes);
+      if(!String(settings.instagram||'').trim()) settings.instagram = DEFAULTS.instagram;
+      delete settings.cnpj;
       if((Number(settings.proximoNumero)||0) <= ultimo) settings.proximoNumero = ultimo + 1;
       save(KEY_S, settings);
     } else {
